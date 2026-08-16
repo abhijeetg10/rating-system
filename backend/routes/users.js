@@ -18,6 +18,11 @@ router.post("/signup", async (req, res) => {
             return res.status(400).send("Name must be between 20 and 60 characters");
         }
 
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).send("Invalid email format");
+        }
+
         if (address.length > 400) {
             return res.status(400).send("Address is too long");
         }
@@ -130,7 +135,16 @@ router.get("/admin/users", auth, admin, async (req, res) => {
         const { name, email, address, role, sort } = req.query;
 
         let sql = `
-            SELECT id, name, email, address, role
+            SELECT 
+                users.id, 
+                users.name, 
+                users.email, 
+                users.address, 
+                users.role,
+                (SELECT ROUND(AVG(ratings.rating), 1) 
+                 FROM stores 
+                 JOIN ratings ON stores.id = ratings.store_id 
+                 WHERE stores.owner_id = users.id) AS rating
             FROM users
             WHERE 1 = 1
         `;
@@ -187,6 +201,23 @@ router.post("/admin/users", auth, admin, async (req, res) => {
 
         if (name.length < 20 || name.length > 60) {
             return res.status(400).send("Name must be between 20 and 60 characters");
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).send("Invalid email format");
+        }
+
+        if (address.length > 400) {
+            return res.status(400).send("Address is too long");
+        }
+
+        if (password.length < 8 || password.length > 16) {
+            return res.status(400).send("Password must be between 8 and 16 characters");
+        }
+
+        if (!/[A-Z]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+            return res.status(400).send("Password must contain one uppercase letter and one special character");
         }
 
         const [oldUser] = await pool.query(

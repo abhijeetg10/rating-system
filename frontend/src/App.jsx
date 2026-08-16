@@ -31,12 +31,13 @@ function App() {
                 }
             );
 
-            const data = await response.json();
-
             if (!response.ok) {
-                setMessage(data);
+                const msg = await response.text();
+                setMessage(msg);
                 return;
             }
+
+            const data = await response.json();
 
             localStorage.setItem("token", data.token);
 
@@ -52,6 +53,39 @@ function App() {
                 setPage("user");
             }
 
+        } catch (error) {
+            setMessage("Server not running");
+        }
+    }
+
+
+    async function signup() {
+        try {
+            const response = await fetch(
+                "http://localhost:5000/users/signup",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        name,
+                        email,
+                        address,
+                        password
+                    })
+                }
+            );
+
+            const data = await response.text();
+
+            if (!response.ok) {
+                setMessage(data);
+                return;
+            }
+
+            setMessage("Signup successful. Please login.");
+            setPage("login");
         } catch (error) {
             setMessage("Server not running");
         }
@@ -139,9 +173,11 @@ function App() {
                     onChange={(e) => setPassword(e.target.value)}
                 />
 
-                <button>
+                <button onClick={signup}>
                     Sign Up
                 </button>
+
+                <p>{message}</p>
 
                 <button onClick={() => setPage("login")}>
                     Back
@@ -167,22 +203,69 @@ function App() {
 
 
 function UserPage({ logout }) {
+    const [stores, setStores] = useState([]);
+    const [searchTxt, setSearchTxt] = useState("");
+    const [rate, setRate] = useState("");
+    const [storeId, setStoreId] = useState("");
+
+    useEffect(() => {
+        getStores();
+    }, []);
+
+    function getStores() {
+        fetch("http://localhost:5000/stores?search=" + searchTxt, {
+            headers: { "Authorization": "Bearer " + localStorage.getItem("token") }
+        })
+        .then(res => res.json())
+        .then(data => {
+            setStores(data);
+        })
+        .catch(err => console.log(err))
+    }
+
+    function doRate() {
+        if(rate == "") {
+            alert("plz enter rating")
+            return
+        }
+        fetch("http://localhost:5000/ratings", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + localStorage.getItem("token")
+            },
+            body: JSON.stringify({ store_id: storeId, rating: parseInt(rate) })
+        })
+        .then(res => res.text())
+        .then(msg => {
+            alert(msg)
+            getStores()
+        })
+    }
 
     return (
         <div className="page">
+            <h1>Rating System User Page</h1>
+            <button onClick={logout}>logout</button>
+            <br></br><br></br>
+            <input type="text" placeholder="search name or address" onChange={(e)=>setSearchTxt(e.target.value)} />
+            <button onClick={getStores}>Search</button>
 
-            <h1>Rating System</h1>
-
-            <h2>Normal User</h2>
-
-            <p>Store list is available here.</p>
-
-            <button onClick={logout}>
-                Logout
-            </button>
-
+            <br></br>
+            <h3>All Stores:</h3>
+            {stores.map((s) => (
+                <div style={{border: "1px solid black", margin: "10px", padding: "10px"}} key={s.id}>
+                    <p>Name: {s.name}</p>
+                    <p>Address: {s.address}</p>
+                    <p>Rating: {s.rating}</p>
+                    <hr></hr>
+                    <p>Give Rating:</p>
+                    <input type="number" placeholder="1-5" onChange={(e)=>{setRate(e.target.value); setStoreId(s.id)}}/>
+                    <button onClick={doRate}>Rate</button>
+                </div>
+            ))}
         </div>
-    );
+    )
 }
 
 
@@ -235,22 +318,18 @@ function AdminPage({ logout }) {
                 }
             }
         );
-
         const data = await response.json();
-
         setCounts(data);
     }
 
 
     async function loadUsers() {
-
         let url =
             "http://localhost:5000/users/admin/users";
 
         if (search) {
             url += `?name=${search}`;
         }
-
         const response = await fetch(url, {
             headers: {
                 Authorization: `Bearer ${token}`
@@ -284,6 +363,8 @@ function AdminPage({ logout }) {
     }
 
 
+
+
     async function loadRatings() {
 
         const response = await fetch(
@@ -299,6 +380,9 @@ function AdminPage({ logout }) {
 
         setRatings(data);
     }
+
+
+
 
 
     async function addUser() {
@@ -318,7 +402,6 @@ function AdminPage({ logout }) {
         const data = await response.text();
 
         alert(data);
-
         if (response.ok) {
             loadCounts();
             setNewUser({
@@ -330,6 +413,9 @@ function AdminPage({ logout }) {
             });
         }
     }
+
+
+
 
 
     async function addStore() {
@@ -360,6 +446,11 @@ function AdminPage({ logout }) {
             });
         }
     }
+
+
+
+
+
 
 
     return (
@@ -469,6 +560,10 @@ function AdminPage({ logout }) {
                                 <p>{user.address}</p>
 
                                 <p>{user.role}</p>
+
+                                {user.role === "store_owner" && (
+                                    <p>Rating: {user.rating || "No rating"}</p>
+                                )}
 
                             </div>
 
@@ -655,6 +750,10 @@ function AdminPage({ logout }) {
         </div>
     );
 }
+
+
+
+
 
 
 function OwnerPage({ logout }) {

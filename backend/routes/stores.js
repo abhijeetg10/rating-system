@@ -9,7 +9,9 @@ const router = express.Router();
 router.get("/", async (req, res) => {
     try {
 
-        const [stores] = await pool.query(`
+        const { search } = req.query;
+
+        let sql = `
             SELECT
                 stores.id,
                 stores.name,
@@ -19,13 +21,26 @@ router.get("/", async (req, res) => {
             FROM stores
             LEFT JOIN ratings
                 ON stores.id = ratings.store_id
+            WHERE 1 = 1
+        `;
+
+        const values = [];
+
+        if (search) {
+            sql += " AND (stores.name LIKE ? OR stores.address LIKE ?)";
+            values.push(`%${search}%`, `%${search}%`);
+        }
+
+        sql += `
             GROUP BY
                 stores.id,
                 stores.name,
                 stores.email,
                 stores.address
             ORDER BY stores.name
-        `);
+        `;
+
+        const [stores] = await pool.query(sql, values);
 
         res.json(stores);
 
